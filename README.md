@@ -42,5 +42,7 @@ dependency until the generator no longer needs that API.
 
 Commit `dist/` with source changes when a feature-branch consumer needs the new
 package before merge. `npm run yalc:push` also explicitly builds before publishing
-locally. The optional `prepare` lifecycle hook builds when Vite is available and
-propagates build failures; consumers using `--ignore-scripts` never run it.
+locally, but requires `yalc` to be installed separately. It is not a project
+dependency because its current release depends on vulnerable `glob`. The optional
+`prepare` lifecycle hook builds when Vite is available and propagates build
+failures; consumers using `--ignore-scripts` never run it.

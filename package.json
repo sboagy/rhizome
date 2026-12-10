@@ -33,8 +33,7 @@
 		"typescript": "7.0.2",
 		"vite": "8.3.8",
 		"vite-plugin-dts": "^5.1.2",
-		"vite-plugin-solid": "^2.11.17",
-		"yalc": "^1.0.0-pre.53"
+		"vite-plugin-solid": "^2.11.17"
 	},
 	"peerDependencies": {
 		"@solidjs/router": "^0.15.0 || ^1.0.0",

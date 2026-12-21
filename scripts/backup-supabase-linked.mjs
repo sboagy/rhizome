@@ -1,6 +1,8 @@
-import { spawnSync } from "node:child_process";
+/** Back up selected schemas through a single DB connection or the linked CLI. */
+
 import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { databaseEnv, runDatabaseTool } from "./postgres-tools.mjs";
 
 function formatUtcTimestampForFilename(date) {
 	const pad = (value) => String(value).padStart(2, "0");
@@ -50,18 +52,6 @@ function parseSchemas(argv) {
 	return ["public", "cubefsrs", "auth"];
 }
 
-function run(command, args) {
-	const result = spawnSync(command, args, { stdio: "inherit" });
-	if (result.error) {
-		throw result.error;
-	}
-	if (result.status !== 0) {
-		throw new Error(
-			`${command} ${args.join(" ")} exited with code ${result.status}`,
-		);
-	}
-}
-
 function main() {
 	const repoRoot = process.cwd();
 	const backupsDir = path.join(repoRoot, "backups");
@@ -80,6 +70,20 @@ function main() {
 	const schemaArg = schemas.join(",");
 
 	const dbUrl = process.env.DATABASE_URL;
+	const env = dbUrl
+		? databaseEnv(dbUrl)
+		: Object.fromEntries(
+				[
+					"PATH",
+					"HOME",
+					"SUPABASE_ACCESS_TOKEN",
+					"SUPABASE_DB_PASSWORD",
+					"DOCKER_HOST",
+				]
+					.filter((key) => process.env[key])
+					.map((key) => [key, process.env[key]]),
+			);
+	const run = (command, args) => runDatabaseTool(command, args, env);
 
 	console.log(`\n[backup] Schemas: ${schemaArg}`);
 	console.log(`[backup] Writing schema to: ${schemaFile}`);
@@ -89,8 +93,20 @@ function main() {
 		// Run pg_dump directly on the runner (bypasses Supabase CLI's Docker container,
 		// which cannot route IPv6 traffic through its bridge network on GitHub Actions).
 		const schemaPgArgs = schemas.flatMap((s) => ["-n", s]);
-		run("pg_dump", ["--schema-only", ...schemaPgArgs, "-f", schemaFile, dbUrl]);
-		run("pg_dump", ["--data-only", ...schemaPgArgs, "-f", dataFile, dbUrl]);
+		run("pg_dump", [
+			"--schema-only",
+			...schemaPgArgs,
+			"-f",
+			schemaFile,
+			"--no-password",
+		]);
+		run("pg_dump", [
+			"--data-only",
+			...schemaPgArgs,
+			"-f",
+			dataFile,
+			"--no-password",
+		]);
 	} else {
 		run("supabase", [
 			"db",
@@ -117,4 +133,9 @@ function main() {
 	console.log("\n[backup] Done.");
 }
 
-main();
+try {
+	main();
+} catch (error) {
+	console.error(error.message);
+	process.exitCode = 1;
+}

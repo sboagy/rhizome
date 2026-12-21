@@ -21,9 +21,11 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DB_PORT="${DB_PORT:-54322}"
+export -n DB_URL
 DB_URL="${DB_URL:-postgres://postgres:postgres@localhost:${DB_PORT}/postgres}"
 SEED_FILE="${SCRIPT_DIR}/../supabase/seeds/00_shared_test_auth_users.sql"
 TEST_PASSWORD="${ALICE_TEST_PASSWORD:-${TEST_USER_PASSWORD:-}}"
+unset ALICE_TEST_PASSWORD TEST_USER_PASSWORD
 
 # ---------------------------------------------------------------------------
 # Parse flags.
@@ -37,6 +39,17 @@ for arg in "$@"; do
 done
 
 # ---------------------------------------------------------------------------
+# Check reseed inputs before deleting any users.
+if [[ ! -f "${SEED_FILE}" ]]; then
+    echo "Missing seed file: ${SEED_FILE}" >&2
+    exit 1
+fi
+
+if [[ -z "${TEST_PASSWORD}" ]]; then
+    echo "Missing ALICE_TEST_PASSWORD or TEST_USER_PASSWORD. Inject the shared test password from 1Password before running this script." >&2
+    exit 1
+fi
+
 # The UUIDs below are the ONLY rows touched in default (non---all) mode.
 # They correspond to the shared test identities in 00_shared_test_auth_users.sql.
 # ---------------------------------------------------------------------------
@@ -68,7 +81,7 @@ MANAGED_IDS="(
 # ---------------------------------------------------------------------------
 if [[ "${RESET_ALL}" == "true" ]]; then
   echo ">> [--all] Deleting ALL auth users and dependent rows..."
-  psql -d "${DB_URL}" --no-psqlrc -v ON_ERROR_STOP=1 -q <<SQL
+  DB_URL="$DB_URL" node "${SCRIPT_DIR}/postgres-tools.mjs" query -v ON_ERROR_STOP=1 -q <<SQL
 BEGIN;
 
 DELETE FROM auth.mfa_amr_claims;
@@ -84,7 +97,7 @@ SQL
   echo "   OK: all auth users deleted"
 else
   echo ">> Deleting managed test auth users and all dependent auth rows..."
-  psql -d "${DB_URL}" --no-psqlrc -v ON_ERROR_STOP=1 -q <<SQL
+  DB_URL="$DB_URL" node "${SCRIPT_DIR}/postgres-tools.mjs" query -v ON_ERROR_STOP=1 -q <<SQL
 BEGIN;
 
 -- MFA AMR claims reference sessions.
@@ -127,16 +140,6 @@ fi
 # ---------------------------------------------------------------------------
 # Re-seed the managed users from the shared seed file.
 # ---------------------------------------------------------------------------
-if [[ ! -f "${SEED_FILE}" ]]; then
-    echo "Missing seed file: ${SEED_FILE}" >&2
-    exit 1
-fi
-
-if [[ -z "${TEST_PASSWORD}" ]]; then
-    echo "Missing ALICE_TEST_PASSWORD or TEST_USER_PASSWORD. Inject the shared test password from 1Password before running this script." >&2
-    exit 1
-fi
-
 echo ">> Re-seeding shared auth users: ${SEED_FILE##*/}"
-psql -d "${DB_URL}" --no-psqlrc -v ON_ERROR_STOP=1 -v test_password="${TEST_PASSWORD}" -f "${SEED_FILE}" -q
+ALICE_TEST_PASSWORD="$TEST_PASSWORD" DB_URL="$DB_URL" node "${SCRIPT_DIR}/postgres-tools.mjs" seed -v ON_ERROR_STOP=1 -f "${SEED_FILE}" -q
 echo "   OK: shared auth users reset complete"

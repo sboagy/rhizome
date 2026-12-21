@@ -6,6 +6,10 @@ Global execution guardrails live in `.github/copilot-instructions.md`. Treat thi
 
 `ARCHITECTURE.md` is the repo-level architecture guide. `design/shared_pwa_architecture.md` is the cross-repo macro architecture guide. Read both before making changes that affect shared runtime boundaries, database deployment workflows, multi-repo responsibilities, or any migration toward the target shared-PWA design.
 
+## Credential handling
+
+Keep credentials and database URLs out of command arguments, logs and errors, including nested shell commands. Pass just the required settings to each client. Use synthetic credentials and stub clients in tests. Never persist plaintext credentials.
+
 ## Current Reality vs Target State
 
 Rhizome is explicitly in transition.

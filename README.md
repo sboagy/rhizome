@@ -1,5 +1,14 @@
 # rhizome
+
 Shared core infrastructure and code for TuneTrees and CubeFSRS PWA apps
+
+## Database tools
+
+Use Node.js 26 and psql 15 or newer. Inject `DB_URL` for local scripts or `DATABASE_URL` for backups through the operator's secret provider. The wrapper maps one PostgreSQL URI to a private child environment and rejects unsupported connection options. Local auth seeding also accepts `ALICE_TEST_PASSWORD` or `TEST_USER_PASSWORD`. Only the seed step reads it through psql's `\getenv` command. Never expand credentials into flags or diagnostics.
+
+Include required TLS settings such as `sslmode=verify-full` and `sslrootcert` in the URI. The client does not inherit shell `PG*` settings. A socket directory can be encoded in the host or specified with `?host=%2Ftmp` when the authority is empty.
+
+Run `node --test tests/*.test.mjs` for the isolated credential checks.
 
 ## Runbooks
 

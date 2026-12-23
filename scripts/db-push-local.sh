@@ -115,36 +115,22 @@ if [[ ${#APP_DIRS[@]} -eq 0 ]]; then
 fi
 
 DB_PORT="${DB_PORT:-54322}"
+export -n DB_URL
 DB_URL="${DB_URL:-postgres://postgres:postgres@localhost:${DB_PORT}/postgres}"
 
 # Convenience wrapper -- avoids repeating connection flags everywhere.
 # Uses DB_URL so callers can override the connection string via environment.
-pg() { psql -d "${DB_URL}" --no-psqlrc "$@"; }
+pg() { DB_URL="$DB_URL" node "${SCRIPT_DIR}/postgres-tools.mjs" query "$@"; }
 
 log()      { printf '>> %s\n' "$*"; }
 log_ok()   { printf '   OK: %s\n' "$*"; }
 log_skip() { printf '   skip: %s (already applied)\n' "$*"; }
 log_warn() { printf '   WARN: %s\n' "$*" >&2; }
 
-redact_db_url() {
-    local value="$1"
-    if [[ -z "${value}" ]]; then
-        printf ''
-        return
-    fi
-
-    # Avoid printing password-bearing DATABASE_URL/DB_URL values in remote CI
-    # logs while still showing enough target context to debug wrong-project
-    # mistakes. Keep the implementation shell-only so the script remains
-    # portable on minimal CI runners.
-    printf '%s' "${value}" | sed -E 's#(postgres(ql)?://)[^/@]*@#\1***:***@#'
-}
-
 log_runtime_context() {
     log "db-push-local starting"
     log "Mode: ${MODE}"
     log "Assume cleared public: ${ASSUME_CLEARED_PUBLIC}"
-    log "DB URL: $(redact_db_url "${DB_URL}")"
     log "App directories (${#APP_DIRS[@]}): ${APP_DIRS[*]}"
 }
 
@@ -167,7 +153,7 @@ apply_migration() {
     # special chars). Single-quote any accidental apostrophes in name as a
     # precaution.
     local safe_name="${name//\'/\'\'}"
-    count=$(pg -qAt -c "SELECT COUNT(*) FROM supabase_migrations.schema_migrations WHERE version = '${version}'")
+    count=$(DB_URL="$DB_URL" node "${SCRIPT_DIR}/postgres-tools.mjs" count -qAt -c "SELECT COUNT(*) FROM supabase_migrations.schema_migrations WHERE version = '${version}'")
 
     if [[ "${count}" -gt 0 ]]; then
         log_skip "${version} ${name}"

@@ -1,3 +1,4 @@
+# Check the shared package and credential boundaries, then build the distributable output.
 name: Build packaged dist
 
 on:
@@ -27,6 +28,7 @@ jobs:
       - name: Install without dependency lifecycle scripts
         run: npm ci --ignore-scripts
       - run: npm run typecheck
+      - run: node --test tests/credentials.test.mjs tests/postgres-tools.test.mjs
       - name: Rebuild from source
         run: npm run build
       - name: Verify package entry points are included
